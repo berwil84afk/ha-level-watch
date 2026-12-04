@@ -6,6 +6,14 @@ All notable changes to Level Watch. The format follows [Keep a Changelog](https:
 
 Versions 0.1.0 to 0.5.0 were development steps without a GitHub release. The first release you can install through HACS is 0.6.0.
 
+## [0.13.0] - 2026-12-04
+
+### Changed
+- Card (forecast and classic style): the history is drawn as a smooth curve instead of steps. A gauge in whole cm no longer looks like stairs. The tooltip still shows the measured value.
+
+### Added
+- Card: new option `smooth` ("Smooth history" in the card editor). With `smooth: false` the history is drawn as steps, exactly as measured.
+
 ## [0.12.1] - 2026-11-24
 
 ### Changed

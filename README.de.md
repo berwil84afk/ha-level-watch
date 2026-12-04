@@ -202,6 +202,7 @@ style: forecast              # forecast, classic, ring oder compact
 title: Rhein                 # optional, sonst der Gerätename
 mode: auto                   # auto, water oder tank
 show_history: true           # false blendet den Verlauf aus
+smooth: true                 # false zeichnet den Verlauf als Stufen, genau wie gemessen
 history_hours: 24            # Länge des Verlaufs
 forecast_hours: 12           # wie weit die Prognose reicht
 fill: auto                   # auto, water oder granules (auto: Körner bei kg)

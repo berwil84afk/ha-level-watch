@@ -6,6 +6,14 @@ Alle wichtigen Änderungen an Level Watch. Das Format folgt [Keep a Changelog](h
 
 Die Versionen 0.1.0 bis 0.5.0 waren Entwicklungsschritte ohne GitHub-Release. Die erste Version, die du über HACS installieren kannst, ist 0.6.0.
 
+## [0.13.0] - 2026-12-04
+
+### Geändert
+- Karte (Stil Prognose und Klassisch): Der Verlauf ist eine weiche Kurve statt Stufen. Ein Pegel in ganzen cm sieht dadurch nicht mehr wie eine Treppe aus. Der Tooltip zeigt weiterhin den gemessenen Wert.
+
+### Neu
+- Karte: Neue Option `smooth` („Verlauf glätten“ im Karteneditor). Mit `smooth: false` wird der Verlauf als Stufen gezeichnet, genau wie gemessen.
+
 ## [0.12.1] - 2026-11-24
 
 ### Geändert
