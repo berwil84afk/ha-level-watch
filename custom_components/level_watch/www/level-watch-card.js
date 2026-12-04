@@ -4,7 +4,7 @@
  * the same Level Watch device works too and is resolved to that sensor.
  */
 
-const CARD_VERSION = "0.12.1";
+const CARD_VERSION = "0.13.0";
 const STYLES = ["forecast", "classic", "ring", "compact"];
 const NORMAL_WATER = "#2b8fd6";
 const NORMAL_SALT = "#9aa8b6";
@@ -22,6 +22,7 @@ const TEXT = {
     not_found: "Entität nicht gefunden", not_level_watch: "Keine Level-Watch-Entität",
     day: "Tag", days: "Tage", days_in: "Tagen", h: "h", min_u: "min", history: "Verlauf",
     entity: "Entität", title: "Titel", mode: "Darstellung", history_hours: "Verlauf (Stunden)", show_history: "Verlauf anzeigen",
+    smooth: "Verlauf glätten",
     mode_auto: "Automatisch", mode_water: "Wasserpegel", mode_tank: "Tank",
     fill: "Füllung", fill_auto: "Automatisch (Körner bei kg, sonst Wasser)", fill_water: "Wasser",
     fill_granules: "Körnig (z. B. Salz)", color: "Farbe im Normalzustand",
@@ -58,6 +59,7 @@ const TEXT = {
     not_found: "Entity not found", not_level_watch: "Not a Level Watch entity",
     day: "day", days: "days", days_in: "days", h: "h", min_u: "min", history: "History",
     entity: "Entity", title: "Title", mode: "Display", history_hours: "History (hours)", show_history: "Show history",
+    smooth: "Smooth history",
     mode_auto: "Automatic", mode_water: "Water level", mode_tank: "Tank",
     fill: "Fill", fill_auto: "Automatic (granules for kg, water otherwise)", fill_water: "Water",
     fill_granules: "Granules (e.g. salt)", color: "Colour when normal",
@@ -169,6 +171,7 @@ class LevelWatchCard extends HTMLElement {
           selector: { select: { mode: "dropdown", options: ["auto", "water", "tank"].map((v) => ({ value: v, label: t[`mode_${v}`] })) } },
         },
         { name: "show_history", selector: { boolean: {} } },
+        { name: "smooth", selector: { boolean: {} } },
         { name: "history_hours", selector: { number: { min: 1, max: 168, mode: "box" } } },
         { name: "forecast_hours", selector: { number: { min: 1, max: 168, mode: "box" } } },
         {
@@ -184,7 +187,7 @@ class LevelWatchCard extends HTMLElement {
   setConfig(config) {
     if (!config || !config.entity) throw new Error("entity is required");
     this._config = {
-      style: "forecast", mode: "auto", show_history: true, history_hours: 24, forecast_hours: 12, ...config,
+      style: "forecast", mode: "auto", show_history: true, smooth: true, history_hours: 24, forecast_hours: 12, ...config,
     };
     if (!STYLES.includes(this._config.style)) this._config.style = "forecast";
     this._renderKey = "";
@@ -796,11 +799,17 @@ class LevelWatchCard extends HTMLElement {
     const fmt = new Intl.NumberFormat(this._hass?.locale?.language || "en", { maximumFractionDigits: 1 });
 
     let d = "";
-    pts.forEach((p, i) => {
-      const px = Math.max(0, x(p.t)).toFixed(1);
-      d += i ? ` H${px} V${y(p.v).toFixed(1)}` : `M${px} ${y(p.v).toFixed(1)}`;
-    });
-    if (hasLevel) d += d ? ` H${nx.toFixed(1)} V${y(level).toFixed(1)}` : `M${nx.toFixed(1)} ${y(level).toFixed(1)}`;
+    let curve = null;
+    if (this._config.smooth !== false && pts.length > 1) {
+      curve = smoothCurve(pts, t0, now, hasLevel ? level : null, x, y);
+      d = curve.d;
+    } else {
+      pts.forEach((p, i) => {
+        const px = Math.max(0, x(p.t)).toFixed(1);
+        d += i ? ` H${px} V${y(p.v).toFixed(1)}` : `M${px} ${y(p.v).toFixed(1)}`;
+      });
+      if (hasLevel) d += d ? ` H${nx.toFixed(1)} V${y(level).toFixed(1)}` : `M${nx.toFixed(1)} ${y(level).toFixed(1)}`;
+    }
     const startX = pts.length ? Math.max(0, x(pts[0].t)) : nx;
     const area = d ? `${d} V${bottom} H${startX.toFixed(1)} Z` : "";
 
@@ -839,7 +848,7 @@ class LevelWatchCard extends HTMLElement {
     }
 
     // Everything the pointer handler needs to read a value at a position.
-    this._chart = { t0, t1, now, W, H, top, bottom, lo, hi, pts, level: hasLevel ? level : null,
+    this._chart = { t0, t1, now, W, H, top, bottom, lo, hi, pts, curve, level: hasLevel ? level : null,
       rate: proj ? a.rate : 0, projH: proj ? proj.h : 0, unit, ths, color };
 
     return `<div class="chartwrap">
@@ -899,7 +908,8 @@ class LevelWatchCard extends HTMLElement {
       if (raw === null || !Number.isFinite(raw)) { hide(); return; }
       // Round first, so the shown value and its stage always agree.
       const v = Math.round(raw * 10) / 10;
-      const yy = ch.bottom - ((v - ch.lo) / (ch.hi - ch.lo)) * (ch.bottom - ch.top);
+      const onCurve = ch.curve && ms <= ch.now ? curveY(ch.curve, px) : null;
+      const yy = onCurve ?? ch.bottom - ((v - ch.lo) / (ch.hi - ch.lo)) * (ch.bottom - ch.top);
       const line = cross.querySelector(".crossline");
       line.setAttribute("x1", px);
       line.setAttribute("x2", px);
@@ -1544,6 +1554,70 @@ function filterTargets(box, query) {
   }
   const none = box.querySelector(".tnone");
   if (none) none.hidden = shown > 0;
+}
+
+/**
+ * The history as a soft curve instead of steps. A gauge in whole cm draws
+ * stairs; here each step becomes a point in its middle, single zigzags
+ * (143, 144, 143) are evened out a little, and a monotone cubic joins the
+ * points, so the curve never swings past the readings.
+ */
+function smoothCurve(pts, t0, now, level, x, y) {
+  const knots = pts.map((p, i) => {
+    const end = i + 1 < pts.length ? pts[i + 1].t : now;
+    const t = i === 0 ? Math.max(p.t, t0) : (Math.max(p.t, t0) + end) / 2;
+    return { t, v: p.v };
+  });
+  knots.push({ t: now, v: level ?? pts[pts.length - 1].v });
+  const vs = knots.map((k, i) => (i === 0 || i === knots.length - 1
+    ? k.v : (knots[i - 1].v + 2 * k.v + knots[i + 1].v) / 4));
+  const X = [];
+  const Y = [];
+  knots.forEach((k, i) => {
+    const px = Math.max(0, x(k.t));
+    if (X.length && px - X[X.length - 1] < 0.5) { Y[Y.length - 1] = y(vs[i]); return; }
+    X.push(px);
+    Y.push(y(vs[i]));
+  });
+  const n = X.length;
+  if (n < 2) return { d: `M${X[0].toFixed(1)} ${Y[0].toFixed(1)}`, X, Y, m: [0] };
+  const dx = [];
+  const sl = [];
+  for (let i = 0; i < n - 1; i += 1) {
+    dx.push(X[i + 1] - X[i]);
+    sl.push((Y[i + 1] - Y[i]) / dx[i]);
+  }
+  // Fritsch-Carlson tangents: flat at turning points, so no overshoot.
+  const m = [sl[0]];
+  for (let i = 1; i < n - 1; i += 1) {
+    m.push(sl[i - 1] * sl[i] <= 0 ? 0
+      : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / sl[i - 1] + (dx[i] + 2 * dx[i - 1]) / sl[i]));
+  }
+  m.push(sl[n - 2]);
+  let d = `M${X[0].toFixed(1)} ${Y[0].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i += 1) {
+    const h = dx[i] / 3;
+    d += ` C${(X[i] + h).toFixed(1)} ${(Y[i] + m[i] * h).toFixed(1)} ${(X[i + 1] - h).toFixed(1)} ${(Y[i + 1] - m[i + 1] * h).toFixed(1)} ${X[i + 1].toFixed(1)} ${Y[i + 1].toFixed(1)}`;
+  }
+  return { d, X, Y, m };
+}
+
+/** Height of the smooth curve at chart position px. */
+function curveY(curve, px) {
+  const { X, Y, m } = curve;
+  if (!X.length) return null;
+  if (px <= X[0]) return Y[0];
+  for (let i = 0; i < X.length - 1; i += 1) {
+    if (px <= X[i + 1]) {
+      const h = X[i + 1] - X[i];
+      const u = (px - X[i]) / h;
+      const u2 = u * u;
+      const u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * Y[i] + (u3 - 2 * u2 + u) * h * m[i]
+        + (-2 * u3 + 3 * u2) * Y[i + 1] + (u3 - u2) * h * m[i + 1];
+    }
+  }
+  return Y[Y.length - 1];
 }
 
 function waves(surface, x, width, bottom, fill) {

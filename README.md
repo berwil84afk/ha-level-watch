@@ -202,6 +202,7 @@ style: forecast              # forecast, classic, ring or compact
 title: River Rhine           # optional, the device name is used otherwise
 mode: auto                   # auto, water or tank
 show_history: true           # false hides the history
+smooth: true                 # false draws the history as steps, exactly as measured
 history_hours: 24            # length of the history
 forecast_hours: 12           # how far the forecast reaches
 fill: auto                   # auto, water or granules (auto: granules for kg)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "level_watch"
-VERSION: Final = "0.12.1"
+VERSION: Final = "0.13.0"
 CARD_URL: Final = "/level_watch/level-watch-card.js"
 
 # Basic settings
