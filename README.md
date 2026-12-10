@@ -233,17 +233,6 @@ For a heating oil tank whose level falls only slowly, a long trend window (for e
 - **Data quality shows *Sensor unavailable*:** the source sensor is unavailable or reports a different unit than the entry was set up with.
 - **No consumption or range:** they need at least 12 hours of data since the last refill.
 
-## Development
-
-```bash
-pip install -r requirements_test.txt
-pytest
-```
-
-To see the card without Home Assistant, run `python -m http.server 8766` in the repository and open `http://127.0.0.1:8766/dev/preview.html`. Add `?style=ring` (or another style) to show only one style.
-
-The screenshots in this README are made with `python dev/make_screenshots.py` while that server is running. It needs Chrome or Edge and Pillow.
-
 ## Support
 
 Found a bug or have an idea? Open an [issue](https://github.com/berwil84afk/ha-level-watch/issues).

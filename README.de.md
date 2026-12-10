@@ -233,17 +233,6 @@ Für einen Heizöltank, dessen Pegel nur langsam fällt, passen ein langes Zeitf
 - **Die Datenqualität zeigt *Sensor nicht verfügbar*:** Der Quellsensor ist nicht erreichbar oder meldet eine andere Einheit als beim Einrichten.
 - **Kein Verbrauch und keine Reichweite:** Dafür braucht es mindestens 12 Stunden Daten seit dem letzten Nachtanken.
 
-## Entwicklung
-
-```bash
-pip install -r requirements_test.txt
-pytest
-```
-
-Die Karte ohne Home Assistant ansehen: Starte `python -m http.server 8766` im Repository und öffne `http://127.0.0.1:8766/dev/preview.html`. Mit `?style=ring` (oder einem anderen Stil) siehst du nur diesen Stil.
-
-Die Screenshots in diesem README entstehen mit `python dev/make_screenshots.py`, während dieser Server läuft. Dafür brauchst du Chrome oder Edge und Pillow.
-
 ## Unterstützung
 
 Fehler gefunden oder eine Idee? Leg ein [Issue](https://github.com/berwil84afk/ha-level-watch/issues) an.
